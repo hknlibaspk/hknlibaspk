@@ -119,15 +119,15 @@ nav.main-nav>ul>li:hover>a::after,nav.main-nav>ul>li>a.nav-active-link::after{wi
 .hero-heading-wrap h1 em{font-style:italic;color:var(--gold-light);}
 .hero-heading-wrap p{font-size:14px;color:var(--ivory-dim);max-width:520px;margin:0 auto;line-height:1.6;}
 
-/* ===== CIRCULAR AUTO-ROTATING CAROUSEL ===== */
+/* ===== CIRCULAR AUTO-ROTATING 3D CAROUSEL ===== */
 .carousel-stage{
-  position:relative;overflow:hidden;
-  margin:20px auto 0;max-width:1280px;padding:0;
+  position:relative;overflow:hidden;perspective:1200px;
+  margin:20px auto 0;max-width:1280px;padding:40px 0;
   -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 60px,#000 calc(100% - 60px),transparent 100%);
   mask-image:linear-gradient(90deg,transparent 0,#000 60px,#000 calc(100% - 60px),transparent 100%);
 }
 .carousel-track{
-  display:flex;align-items:center;gap:26px;width:max-content;
+  display:flex;align-items:center;gap:34px;width:max-content;
   animation:carousel-scroll 34s linear infinite;
 }
 .carousel-stage:hover .carousel-track{animation-play-state:paused;}
@@ -136,19 +136,45 @@ nav.main-nav>ul>li:hover>a::after,nav.main-nav>ul>li>a.nav-active-link::after{wi
   from{transform:translateX(0);}
   to{transform:translateX(-50%);}
 }
+@keyframes carousel-bob{
+  0%,100%{transform:translateY(0);}
+  50%{transform:translateY(-14px);}
+}
 .carousel-card{
-  position:relative;border-radius:50%;overflow:hidden;flex-shrink:0;cursor:pointer;
-  border:4px solid var(--gold);box-shadow:0 20px 50px rgba(0,0,0,0.5);
-  width:340px;height:340px;transition:transform .3s ease,box-shadow .3s ease;
+  position:relative;flex-shrink:0;cursor:pointer;
+  width:340px;height:340px;border-radius:50%;
+  padding:6px;
+  background:conic-gradient(from 200deg,var(--gold-light),#7a5f22,var(--gold),#7a5f22,var(--gold-light));
+  box-shadow:
+    0 25px 55px rgba(0,0,0,0.55),
+    0 0 0 1px rgba(255,255,255,0.05);
+  transition:transform .4s cubic-bezier(.22,1,.36,1),box-shadow .4s ease;
+  transform-style:preserve-3d;
+  animation:carousel-bob 5s ease-in-out infinite;
 }
-.carousel-card:hover{transform:scale(1.06);box-shadow:0 25px 55px rgba(201,162,74,0.35);}
-.carousel-card img{width:100%;height:100%;object-fit:cover;}
-.carousel-card::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(10,9,8,0.9) 100%);}
+.carousel-card:nth-child(2n){animation-delay:-2.5s;}
+.carousel-card:nth-child(3n){animation-delay:-1.2s;}
+.carousel-card:hover{
+  transform:scale(1.08) rotateY(8deg) rotateX(-4deg);
+  box-shadow:0 35px 70px rgba(201,162,74,0.4),0 0 0 1px rgba(255,255,255,0.08);
+  animation-play-state:paused;
+}
+.carousel-card-inner{
+  position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;
+  border:3px solid var(--black);
+}
+.carousel-card-inner img{width:100%;height:100%;object-fit:cover;}
+.carousel-card-inner::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(10,9,8,0.92) 100%);}
+.carousel-card-inner::before{
+  content:"";position:absolute;top:0;left:0;width:100%;height:100%;border-radius:50%;
+  background:radial-gradient(circle at 30% 22%,rgba(255,255,255,0.35) 0%,rgba(255,255,255,0.08) 18%,transparent 42%);
+  z-index:2;pointer-events:none;
+}
 .carousel-card-info{
-  position:absolute;bottom:0;left:0;right:0;padding:14px 10px 18px;text-align:center;z-index:2;
+  position:absolute;bottom:0;left:0;right:0;padding:14px 10px 18px;text-align:center;z-index:3;
 }
-.carousel-card-info b{display:block;font-family:'Playfair Display',serif;font-size:17px;color:#fff;margin-bottom:5px;line-height:1.25;}
-.carousel-card-info span{font-size:14px;color:var(--gold-light);font-weight:700;}
+.carousel-card-info b{display:block;font-family:'Playfair Display',serif;font-size:17px;color:#fff;margin-bottom:5px;line-height:1.25;text-shadow:0 2px 8px rgba(0,0,0,0.6);}
+.carousel-card-info span{font-size:14px;color:var(--gold-light);font-weight:700;text-shadow:0 2px 8px rgba(0,0,0,0.6);}
 .carousel-fade{position:absolute;top:0;bottom:0;width:80px;z-index:3;pointer-events:none;}
 .carousel-fade-left{left:0;background:linear-gradient(90deg,var(--black),transparent);}
 .carousel-fade-right{right:0;background:linear-gradient(270deg,var(--black),transparent);}
@@ -960,8 +986,10 @@ function renderCarousel(){
     const card = document.createElement("div");
     card.className = "carousel-card";
     card.innerHTML = `
-      <img src="${p.img}" alt="${p.title||p.name}" onerror="this.style.display='none'">
-      <div class="carousel-card-info"><b>${p.title||p.name}</b><span>Rs. ${p.price}</span></div>
+      <div class="carousel-card-inner">
+        <img src="${p.img}" alt="${p.title||p.name}" onerror="this.style.display='none'">
+        <div class="carousel-card-info"><b>${p.title||p.name}</b><span>Rs. ${p.price}</span></div>
+      </div>
     `;
     card.addEventListener("click", ()=>{ openProductModal(p); });
     track.appendChild(card);
