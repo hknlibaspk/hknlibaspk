@@ -97,7 +97,7 @@ nav.main-nav>ul>li:hover>a::after,nav.main-nav>ul>li>a.nav-active-link::after{wi
 
 /* ===== HERO ===== */
 .hero{
-  position:relative;padding:150px 28px 80px;
+  position:relative;padding:90px 28px 40px;
   background:
     radial-gradient(circle at 15% 20%,rgba(15,107,76,0.18),transparent 45%),
     radial-gradient(circle at 85% 75%,rgba(201,162,74,0.15),transparent 50%),
@@ -114,7 +114,7 @@ nav.main-nav>ul>li:hover>a::after,nav.main-nav>ul>li>a.nav-active-link::after{wi
 /* ===== HERO HEADING ===== */
 .hero-heading-wrap{max-width:760px;margin:0 auto;text-align:center;position:relative;z-index:2;}
 .hero-heading-wrap h1{
-  font-size:clamp(32px,4.5vw,56px);line-height:1.12;font-weight:700;margin:18px 0 18px;
+  font-size:clamp(32px,4.5vw,56px);line-height:1.12;font-weight:700;margin:10px 0 10px;
 }
 .hero-heading-wrap h1 em{font-style:italic;color:var(--gold-light);}
 .hero-heading-wrap p{font-size:15px;color:var(--ivory-dim);max-width:520px;margin:0 auto;line-height:1.7;}
@@ -122,13 +122,13 @@ nav.main-nav>ul>li:hover>a::after,nav.main-nav>ul>li>a.nav-active-link::after{wi
 /* ===== CIRCULAR AUTO-ROTATING CAROUSEL ===== */
 .carousel-stage{
   position:relative;overflow:hidden;
-  margin:50px auto 0;max-width:1280px;padding:0;
+  margin:20px auto 0;max-width:1280px;padding:0;
   -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 60px,#000 calc(100% - 60px),transparent 100%);
   mask-image:linear-gradient(90deg,transparent 0,#000 60px,#000 calc(100% - 60px),transparent 100%);
 }
 .carousel-track{
   display:flex;align-items:center;gap:26px;width:max-content;
-  animation:carousel-scroll 62s linear infinite;
+  animation:carousel-scroll 20s linear infinite;
 }
 .carousel-stage:hover .carousel-track{animation-play-state:paused;}
 .carousel-track.paused{animation-play-state:paused;}
@@ -176,7 +176,7 @@ nav.main-nav>ul>li:hover>a::after,nav.main-nav>ul>li>a.nav-active-link::after{wi
 /* ===== SECTION HEAD ===== */
 .section{padding:100px 0;}
 .page-view{display:none;}
-.page-view.active{display:block;padding-top:160px;}
+.page-view.active{display:block;padding-top:120px;}
 .back-home-link{
   display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--gold-light);
   margin-bottom:36px;font-weight:500;transition:gap .2s;
@@ -483,9 +483,9 @@ body.edit-on .download-site-btn{display:block;}
   .logo-text small{font-size:8px;}
   .product-grid{grid-template-columns:repeat(2,1fr);gap:14px;}
   .footer-grid{grid-template-columns:1fr;}
-  .hero{padding-top:170px;}
+  .hero{padding-top:110px;}
   .download-site-btn{right:26px;bottom:92px;height:44px;padding:0 16px;font-size:11.5px;}
-  .page-view.active{padding-top:170px;}
+  .page-view.active{padding-top:130px;}
   .return-policy-card{flex-direction:column;align-items:center;text-align:center;padding:30px;}
   .review-form-wrap{padding:26px 22px;}
   .product-modal-grid{grid-template-columns:1fr;}
@@ -952,8 +952,11 @@ function renderCarousel(){
   track.innerHTML = "";
   if(products.length === 0) return;
 
+  // Limit to max 10 photos in the banner as requested
+  const limitedProducts = products.slice(0, 10);
+
   // duplicate the list so the CSS animation (translateX -50%) loops seamlessly forever
-  const items = products.length < 6 ? products.concat(products) : products;
+  const items = limitedProducts.length < 6 ? limitedProducts.concat(limitedProducts) : limitedProducts;
   const loopItems = items.concat(items);
 
   loopItems.forEach(p=>{
