@@ -934,8 +934,13 @@ function getGallery(p){
 /* Detect whether a source is a 3D model file (.glb/.gltf) rather than a flat photo */
 function isModelSource(src){
   if(!src) return false;
+  if(src.startsWith("3dmodel::")) return true;
   const s = src.toLowerCase();
   return s.includes(".glb") || s.includes(".gltf") || s.startsWith("data:model/");
+}
+/* Strip the internal 3dmodel:: marker to get the real, usable link */
+function cleanSrc(src){
+  return src && src.startsWith("3dmodel::") ? src.slice(9) : src;
 }
 
 /* Read a short video file as a data URL, with a friendly size warning for very large clips */
@@ -957,24 +962,20 @@ function readVideoFile(file){
 /* Let the person choose: upload a photo from their device, or paste an image link (URL).
    Calls onDone(url) with the final image source once ready. */
 function promptImageSource(onDone){
-  const wantsLink = confirm('Change this photo:\n\nClick "OK" to paste a LINK (image or .glb/.gltf 3D model).\nClick "Cancel" to UPLOAD a file from your device instead.');
+  const wantsLink = confirm('Change this photo:\n\nClick "OK" to paste a LINK (photo, 3D model, or any file link).\nClick "Cancel" to UPLOAD a file from your device instead.');
   if(wantsLink){
-    const url = prompt("Paste the link — an image URL, or a .glb/.gltf 3D model link:", "https://");
+    const url = prompt("Paste the link (image URL, .glb/.gltf 3D model link, or any file link):", "https://");
     if(url === null) return;
     const trimmed = url.trim();
     if(trimmed === "" || trimmed === "https://"){ alert("Please paste a valid link."); return; }
+    // Accept the link directly — no strict validation, since many sites (Tripo3D, CDNs, etc.)
+    // serve valid files through links that don't look like typical image URLs.
     if(isModelSource(trimmed)){
-      // 3D model link — can't test-load like a normal image, accept directly
       onDone(trimmed);
-      return;
+    } else {
+      const isModelLink = confirm('Is this a 3D MODEL link (like from Tripo3D, .glb/.gltf)?\n\nClick "OK" if it\'s a 3D model.\nClick "Cancel" if it\'s a normal photo.');
+      onDone(isModelLink ? "3dmodel::" + trimmed : trimmed);
     }
-    // Verify the link actually loads as an image before saving it
-    const testImg = new Image();
-    testImg.onload = ()=> onDone(trimmed);
-    testImg.onerror = ()=>{
-      alert("That link didn't load as a photo. Some sites (like Tripo3D, Google Drive, Pinterest, etc.) don't allow their image links to be shown on other websites.\n\nTry: right-click the image itself → \"Copy image address\" (it should end in .jpg/.png/.webp), or upload the file from your device instead.");
-    };
-    testImg.src = trimmed;
   } else {
     const input = document.createElement("input");
     input.type = "file"; input.accept = "image/*,.glb,.gltf";
@@ -1261,7 +1262,7 @@ function renderModalMedia(){
   } else {
     const src = gallery[modalActiveSlot] || gallery[0] || "";
     if(isModelSource(src)){
-      mainWrap.innerHTML = `<model-viewer src="${src}" camera-controls auto-rotate rotation-per-second="18deg" shadow-intensity="1" style="width:100%;height:100%;background:#0a0908;" alt="${p.title||p.name} 3D model"></model-viewer>`;
+      mainWrap.innerHTML = `<model-viewer src="${cleanSrc(src)}" camera-controls auto-rotate rotation-per-second="18deg" shadow-intensity="1" style="width:100%;height:100%;background:#0a0908;" alt="${p.title||p.name} 3D model"></model-viewer>`;
     } else {
       mainWrap.innerHTML = `<img src="${src}" alt="${p.title||p.name}" onerror="this.style.display='none'">`;
     }
