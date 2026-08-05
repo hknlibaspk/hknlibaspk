@@ -246,6 +246,10 @@ body.edit-on .pc-cat-edit{display:inline-block;}
 }
 .product-card:hover{transform:translateY(-8px);box-shadow:0 25px 55px rgba(0,0,0,0.55),0 0 0 1px rgba(201,162,74,0.35);border-color:rgba(201,162,74,0.5);}
 .pc-img-wrap{position:relative;aspect-ratio:3/4;overflow:hidden;background:#000;}
+.pc-photo-count{
+  font-size:10.5px;color:var(--ivory-dim);text-align:center;padding:7px 6px 0;letter-spacing:0.2px;
+  background:var(--charcoal-2);
+}
 .pc-img-wrap img{width:100%;height:100%;object-fit:cover;transition:transform .6s ease;cursor:pointer;}
 .product-card:hover .pc-img-wrap img{transform:scale(1.08);}
 .badge-discount{
@@ -447,6 +451,13 @@ footer ul li a:hover{color:var(--gold-light);}
   display:flex;align-items:center;justify-content:center;
 }
 .product-modal-main img,.product-modal-main video{width:100%;height:100%;object-fit:cover;}
+.product-modal-main model-viewer{width:100%;height:100%;--poster-color:transparent;}
+.thumb-3d-badge{
+  width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,rgba(201,162,74,0.18),rgba(15,107,76,0.18));
+  color:var(--gold-light);font-size:16px;font-weight:700;line-height:1.3;text-align:center;
+}
+.thumb-3d-badge br{display:block;}
 .product-modal-thumbs{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;}
 .product-modal-thumb{
   position:relative;width:60px;height:60px;border-radius:10px;overflow:hidden;cursor:pointer;
@@ -529,6 +540,7 @@ body.edit-on .download-site-btn{display:block;}
   .hero-filter-bar button{justify-content:center;}
 }
 </style>
+<script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>
 </head>
 <body>
 
@@ -919,6 +931,13 @@ function getGallery(p){
   return [p.img, ...extra].filter(Boolean).slice(0,6);
 }
 
+/* Detect whether a source is a 3D model file (.glb/.gltf) rather than a flat photo */
+function isModelSource(src){
+  if(!src) return false;
+  const s = src.toLowerCase();
+  return s.includes(".glb") || s.includes(".gltf") || s.startsWith("data:model/");
+}
+
 /* Read a short video file as a data URL, with a friendly size warning for very large clips */
 function readVideoFile(file){
   return new Promise((resolve, reject)=>{
@@ -933,6 +952,56 @@ function readVideoFile(file){
     reader.onerror = reject;
     reader.readAsDataURL(file);
   });
+}
+
+/* Let the person choose: upload a photo from their device, or paste an image link (URL).
+   Calls onDone(url) with the final image source once ready. */
+function promptImageSource(onDone){
+  const wantsLink = confirm('Change this photo:\n\nClick "OK" to paste a LINK (image or .glb/.gltf 3D model).\nClick "Cancel" to UPLOAD a file from your device instead.');
+  if(wantsLink){
+    const url = prompt("Paste the link — an image URL, or a .glb/.gltf 3D model link:", "https://");
+    if(url === null) return;
+    const trimmed = url.trim();
+    if(trimmed === "" || trimmed === "https://"){ alert("Please paste a valid link."); return; }
+    if(isModelSource(trimmed)){
+      // 3D model link — can't test-load like a normal image, accept directly
+      onDone(trimmed);
+      return;
+    }
+    // Verify the link actually loads as an image before saving it
+    const testImg = new Image();
+    testImg.onload = ()=> onDone(trimmed);
+    testImg.onerror = ()=>{
+      alert("That link didn't load as a photo. Some sites (like Tripo3D, Google Drive, Pinterest, etc.) don't allow their image links to be shown on other websites.\n\nTry: right-click the image itself → \"Copy image address\" (it should end in .jpg/.png/.webp), or upload the file from your device instead.");
+    };
+    testImg.src = trimmed;
+  } else {
+    const input = document.createElement("input");
+    input.type = "file"; input.accept = "image/*,.glb,.gltf";
+    input.onchange = (e)=>{
+      const file = e.target.files[0];
+      if(!file) return;
+      const name = file.name.toLowerCase();
+      if(name.endsWith(".glb") || name.endsWith(".gltf")){
+        // 3D model upload — read as-is, no image compression possible for a 3D model
+        if(file.size > 12 * 1024 * 1024){
+          if(!confirm("This 3D model file is quite large and may fail to save in this browser. Continue anyway?")) return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev)=>{
+          // force a recognizable model MIME prefix so isModelSource() detects it later
+          const base64 = ev.target.result.split(",")[1];
+          onDone(`data:model/gltf-binary;base64,${base64}`);
+        };
+        reader.onerror = ()=>alert("Couldn't read that 3D model file. Try a different file.");
+        reader.readAsDataURL(file);
+      } else {
+        compressImage(file).then(dataUrl=>onDone(dataUrl))
+          .catch(()=>alert("Couldn't read that photo. Try a different file."));
+      }
+    };
+    input.click();
+  }
 }
 
 // If this file was updated (new SITE_VERSION), wipe any old saved edits from this browser
@@ -985,9 +1054,12 @@ function renderCarousel(){
   loopItems.forEach(p=>{
     const card = document.createElement("div");
     card.className = "carousel-card";
+    const coverIsModel = isModelSource(p.img);
     card.innerHTML = `
       <div class="carousel-card-inner">
-        <img src="${p.img}" alt="${p.title||p.name}" onerror="this.style.display='none'">
+        ${coverIsModel
+          ? `<div class="thumb-3d-badge" style="border-radius:50%;">🧊<br>3D Model</div>`
+          : `<img src="${p.img}" alt="${p.title||p.name}" onerror="this.style.display='none'">`}
         <div class="carousel-card-info"><b>${p.title||p.name}</b><span>Rs. ${p.price}</span></div>
       </div>
     `;
@@ -1028,14 +1100,19 @@ function renderProducts(){
     const isWished = wishlist.includes(p.id);
     const card = document.createElement("div");
     card.className = "product-card";
+    const photoCount = getGallery(p).length;
+    const coverIsModel = isModelSource(p.img);
     card.innerHTML = `
       <div class="pc-img-wrap">
-        <img src="${p.img}" alt="${p.title || p.name}" data-id="${p.id}" class="pc-img" onerror="this.style.display='none'">
+        ${coverIsModel
+          ? `<div class="thumb-3d-badge pc-img" data-id="${p.id}">🧊<br>3D Model<br><span style="font-size:10px;font-weight:500;">Click to view</span></div>`
+          : `<img src="${p.img}" alt="${p.title || p.name}" data-id="${p.id}" class="pc-img" onerror="this.style.display='none'">`}
         <span class="badge-discount">-${discount}%</span>
         <button class="wishlist-btn ${isWished?'active':''}" data-id="${p.id}">${isWished?'♥':'♡'}</button>
         <button class="pc-delete-btn" data-id="${p.id}" title="Delete this product">✕</button>
         <button class="img-edit-btn" data-id="${p.id}">📷 Manage Photos &amp; Video</button>
       </div>
+      <div class="pc-photo-count">📷 ${photoCount} Photo${photoCount===1?'':'s'}${p.video?' &nbsp;·&nbsp; 🎬 Video':''}</div>
       <div class="pc-body">
         <div class="pc-code editable-hit" data-id="${p.id}" data-field="code">${p.code}</div>
         <div class="pc-cat-edit" data-id="${p.id}">📁 ${CATEGORY_LABELS[p.cat] || p.cat}</div>
@@ -1183,38 +1260,38 @@ function renderModalMedia(){
     mainWrap.innerHTML = `<video src="${p.video}" controls autoplay playsinline></video>`;
   } else {
     const src = gallery[modalActiveSlot] || gallery[0] || "";
-    mainWrap.innerHTML = `<img src="${src}" alt="${p.title||p.name}" onerror="this.style.display='none'">`;
+    if(isModelSource(src)){
+      mainWrap.innerHTML = `<model-viewer src="${src}" camera-controls auto-rotate rotation-per-second="18deg" shadow-intensity="1" style="width:100%;height:100%;background:#0a0908;" alt="${p.title||p.name} 3D model"></model-viewer>`;
+    } else {
+      mainWrap.innerHTML = `<img src="${src}" alt="${p.title||p.name}" onerror="this.style.display='none'">`;
+    }
   }
 
   // thumbnails: up to 6 photo slots + 1 video slot
   thumbsWrap.innerHTML = "";
   for(let i=0;i<6;i++){
     const has = !!gallery[i];
+    const isModel = has && isModelSource(gallery[i]);
     const thumb = document.createElement("div");
     thumb.className = "product-modal-thumb" + (has?"":" empty-slot") + (modalActiveSlot===i && has ? " active":"");
     thumb.innerHTML = has
-      ? `<img src="${gallery[i]}"><div class="thumb-edit-overlay">✎</div>`
+      ? (isModel
+          ? `<div class="thumb-3d-badge">🧊<br>3D</div><div class="thumb-edit-overlay">✎</div>`
+          : `<img src="${gallery[i]}"><div class="thumb-edit-overlay">✎</div>`)
       : `+`;
     thumb.addEventListener("click", ()=>{
       if(has && !document.body.classList.contains("edit-on")){
         modalActiveSlot = i;
         renderModalMedia();
       } else {
-        // edit mode: upload/replace this photo slot
-        const input = document.createElement("input");
-        input.type = "file"; input.accept = "image/*";
-        input.onchange = (e)=>{
-          const file = e.target.files[0];
-          if(!file) return;
-          compressImage(file).then(dataUrl=>{
-            setGallerySlot(p, i, dataUrl);
-            modalActiveSlot = i;
-            renderModalMedia();
-            renderProducts();
-            renderCarousel();
-          }).catch(()=>alert("Couldn't read that photo. Try a different file."));
-        };
-        input.click();
+        // edit mode: choose Upload from device OR Paste an image link
+        promptImageSource(url=>{
+          setGallerySlot(p, i, url);
+          modalActiveSlot = i;
+          renderModalMedia();
+          renderProducts();
+          renderCarousel();
+        });
       }
     });
     thumbsWrap.appendChild(thumb);
